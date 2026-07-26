@@ -4,15 +4,15 @@ export const GAME = {
   playerY: 638,
   minSpeed: 30,
   cruiseSpeed: 52,
-  maxSpeed: 104,
-  acceleration: 28,
-  braking: 46,
-  cruiseReturn: 9,
+  maxSpeed: 112,
+  acceleration: 42,
+  braking: 66,
+  cruiseReturn: 7,
   lateralSpeed: 116,
   edgeAcceleration: 610,
   airControl: 0.08,
-  jumpDuration: 0.86,
-  jumpHeight: 78,
+  jumpDuration: 0.92,
+  jumpHeight: 92,
   jumpRecovery: 0.12,
   rockInvulnerability: 0.75,
   crashDuration: 1.15,
@@ -23,6 +23,11 @@ export const GAME = {
   spawnAheadMeters: 310,
   cleanupBehindMeters: 125,
   firstObstacleAt: 42,
+  boundaryTurnLock: 0.48,
+  trackSampleMeters: 1.25,
+  trackKeepMeters: 190,
+  treeColliderX: 16,
+  treeColliderY: 17,
 } as const;
 
 export type GameStatus =
@@ -34,6 +39,7 @@ export type GameStatus =
   | "GAME_OVER";
 
 export type ObstacleType = "tree" | "smallRock" | "largeRock" | "crevasse";
+export type PlayerStance = "coast" | "tuck" | "brake";
 
 export interface Obstacle {
   id: number;
@@ -55,6 +61,12 @@ export interface Particle {
   color: string;
 }
 
+export interface TrackMark {
+  distance: number;
+  x: number;
+  strength: number;
+}
+
 export interface GameModel {
   status: GameStatus;
   distance: number;
@@ -65,6 +77,9 @@ export interface GameModel {
   lateralVelocity: number;
   edge: -1 | 1;
   queuedEdge: -1 | 1;
+  stance: PlayerStance;
+  stanceHold: number;
+  boundaryTurnCooldown: number;
   jumpTime: number;
   jumpCooldown: number;
   invulnerable: number;
@@ -74,6 +89,9 @@ export interface GameModel {
   obstacleId: number;
   obstacles: Obstacle[];
   particles: Particle[];
+  trackMarks: TrackMark[];
+  trackAccumulator: number;
+  snowAccumulator: number;
   shake: number;
   lastTrackCenter: number;
   seed: number;

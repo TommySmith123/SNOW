@@ -124,7 +124,7 @@ button {
   position: absolute;
   top: 1rem;
   left: 1rem;
-  min-width: 9rem;
+  min-width: 10.8rem;
   padding: 0.8rem 0.9rem 0.7rem;
   border: 1px solid rgba(7, 27, 43, 0.16);
   border-radius: 0.85rem;
@@ -143,6 +143,7 @@ button {
 .hud-speed {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.55rem;
   margin-top: 0.55rem;
   font-size: 0.76rem;
@@ -150,7 +151,7 @@ button {
 }
 
 .speed-track {
-  width: 4.4rem;
+  width: 5.2rem;
   height: 0.28rem;
   overflow: hidden;
   border-radius: 99px;
@@ -161,7 +162,31 @@ button {
   height: 100%;
   border-radius: inherit;
   background: var(--coral);
-  transition: width 120ms linear;
+  transition: width 70ms linear, background-color 120ms ease;
+}
+
+.hud-speed.is-tuck .speed-fill {
+  background: #91bd12;
+}
+
+.hud-speed.is-brake .speed-fill {
+  background: var(--coral);
+}
+
+.hud-mode {
+  flex-basis: 100%;
+  color: #63818c;
+  font-size: 0.62rem;
+  font-weight: 1000;
+  letter-spacing: 0.12em;
+}
+
+.hud-speed.is-tuck .hud-mode {
+  color: #617d0a;
+}
+
+.hud-speed.is-brake .hud-mode {
+  color: #ca3d2c;
 }
 
 .pause-button {

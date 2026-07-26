@@ -7,6 +7,7 @@ import {
   type GameStatus,
   type InputState,
   type Obstacle,
+  type PlayerStance,
 } from "./config";
 import {
   createGame,
@@ -30,6 +31,8 @@ type HudState = {
   best: number;
   countdown: number;
   isNewBest: boolean;
+  stance: PlayerStance;
+  autoTurn: boolean;
 };
 
 function hudFrom(model: GameModel): HudState {
@@ -40,6 +43,8 @@ function hudFrom(model: GameModel): HudState {
     best: model.best,
     countdown: model.countdown,
     isNewBest: model.isNewBest,
+    stance: model.stance,
+    autoTurn: model.boundaryTurnCooldown > 0,
   };
 }
 
@@ -59,8 +64,17 @@ function drawTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
+  ctx.fillStyle = "rgba(7, 49, 61, .26)";
+  ctx.beginPath();
+  ctx.ellipse(0, 21, 21, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 93, 74, .58)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 21, 16, 6, 0, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = "#132f35";
-  roundedRect(ctx, -5, -2, 10, 27, 3);
+  roundedRect(ctx, -6, -2, 12, 29, 3);
   ctx.fill();
   ctx.fillStyle = "#0f5a58";
   ctx.strokeStyle = "#082c32";
@@ -153,7 +167,12 @@ function drawBoarder(ctx: CanvasRenderingContext2D, model: GameModel) {
   const air = jumpHeight(model);
   const lean = Math.max(-0.5, Math.min(0.5, model.lateralVelocity / 280));
   const y = GAME.playerY - air;
-  const edgeRotation = model.edge * 0.32 + lean;
+  const tuck = model.stance === "tuck" && !isAirborne(model);
+  const brake = model.stance === "brake" && !isAirborne(model);
+  const crouch = tuck ? 12 : brake ? 5 : 0;
+  const edgeRotation =
+    (model.edge * 0.32 + lean) * (tuck ? 0.68 : 1) +
+    (brake ? model.edge * 0.42 : 0);
 
   ctx.save();
   ctx.translate(model.playerX + 5, GAME.playerY + 18);
@@ -165,48 +184,111 @@ function drawBoarder(ctx: CanvasRenderingContext2D, model: GameModel) {
   ctx.restore();
 
   ctx.save();
-  ctx.translate(model.playerX, y);
+  ctx.translate(model.playerX, y + crouch);
   ctx.rotate(edgeRotation);
   if (model.status === "CRASHED") {
     ctx.rotate(model.crashTime * 3.8);
+  }
+
+  if (!isAirborne(model) && model.status !== "CRASHED") {
+    const plume = brake ? 1.55 : tuck ? 0.48 : 0.82;
+    ctx.fillStyle = brake
+      ? "rgba(104, 191, 214, .56)"
+      : "rgba(119, 202, 222, .38)";
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * 20, 26);
+      ctx.quadraticCurveTo(
+        side * 31 * plume,
+        38,
+        side * 42 * plume,
+        57,
+      );
+      ctx.quadraticCurveTo(side * 24 * plume, 48, side * 13, 29);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   ctx.strokeStyle = "#071b2b";
   ctx.lineCap = "round";
   ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.moveTo(-9, 6);
-  ctx.lineTo(-14, 26);
-  ctx.moveTo(8, 6);
-  ctx.lineTo(14, 25);
+  ctx.moveTo(-9, tuck ? 4 : 6);
+  ctx.lineTo(brake ? -21 : -14, tuck ? 20 : 26);
+  ctx.moveTo(8, tuck ? 4 : 6);
+  ctx.lineTo(brake ? 21 : 14, tuck ? 20 : 25);
   ctx.stroke();
 
+  ctx.save();
+  ctx.translate(tuck ? model.edge * 6 : 0, tuck ? 5 : 0);
+  ctx.rotate(tuck ? -model.edge * 0.24 : brake ? model.edge * 0.12 : 0);
   ctx.fillStyle = "#d7ff45";
   ctx.strokeStyle = "#071b2b";
   ctx.lineWidth = 4;
-  roundedRect(ctx, -14, -22, 28, 35, 9);
+  roundedRect(ctx, -14, tuck ? -18 : -22, 28, tuck ? 29 : 35, 9);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = "#ff5d4a";
   ctx.beginPath();
-  ctx.arc(0, -31, 11, 0, Math.PI * 2);
+  ctx.arc(tuck ? model.edge * 5 : 0, tuck ? -22 : -31, 11, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
 
   ctx.strokeStyle = "#071b2b";
-  ctx.lineWidth = 8;
+  ctx.lineWidth = brake ? 10 : 8;
   ctx.beginPath();
-  ctx.moveTo(-27, 28);
-  ctx.lineTo(29, 28);
+  ctx.moveTo(brake ? -34 : -27, 28);
+  ctx.lineTo(brake ? 34 : 29, 28);
   ctx.stroke();
   ctx.strokeStyle = "#ff5d4a";
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(-27, 25);
-  ctx.lineTo(29, 25);
+  ctx.moveTo(brake ? -34 : -27, 25);
+  ctx.lineTo(brake ? 34 : 29, 25);
   ctx.stroke();
   ctx.restore();
+}
+
+function drawTracks(ctx: CanvasRenderingContext2D, model: GameModel) {
+  const marks = model.trackMarks
+    .map((mark) => ({
+      ...mark,
+      y: GAME.playerY + (mark.distance - model.distance) * GAME.metersToPixels,
+    }))
+    .filter((mark) => mark.y > -45 && mark.y < GAME.height + 20);
+
+  ctx.lineCap = "round";
+  for (let i = 1; i < marks.length; i++) {
+    const previous = marks[i - 1];
+    const current = marks[i];
+    const gap = current.distance - previous.distance;
+    if (gap <= 0 || gap > GAME.trackSampleMeters * 2.8) continue;
+
+    const dx = current.x - previous.x;
+    const dy = current.y - previous.y;
+    const length = Math.max(1, Math.hypot(dx, dy));
+    const offsetX = (-dy / length) * 5.5;
+    const offsetY = (dx / length) * 5.5;
+    const age = Math.max(0, model.distance - current.distance);
+    const alpha =
+      Math.max(0.06, 0.34 * (1 - age / GAME.trackKeepMeters)) *
+      current.strength;
+
+    ctx.strokeStyle = `rgba(69, 139, 158, ${alpha})`;
+    ctx.lineWidth = 2.2;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(
+        previous.x + offsetX * side,
+        previous.y + offsetY * side,
+      );
+      ctx.lineTo(current.x + offsetX * side, current.y + offsetY * side);
+      ctx.stroke();
+    }
+  }
 }
 
 function render(ctx: CanvasRenderingContext2D, model: GameModel) {
@@ -272,6 +354,8 @@ function render(ctx: CanvasRenderingContext2D, model: GameModel) {
     ctx.stroke();
   }
 
+  drawTracks(ctx, model);
+
   const visible = model.obstacles
     .map((obstacle) => ({ obstacle, ...obstacleScreenPosition(model, obstacle) }))
     .filter((item) => item.y > -90 && item.y < height + 100)
@@ -298,16 +382,19 @@ function render(ctx: CanvasRenderingContext2D, model: GameModel) {
   drawBoarder(ctx, model);
 
   const d = difficulty(model.distance);
-  if (model.speed > 72) {
-    const alpha = Math.min(0.28, (model.speed - 72) / 130);
+  if (model.speed > 56) {
+    const alpha = Math.min(0.42, (model.speed - 48) / 115);
     ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 12 + d * 10; i++) {
+    ctx.lineWidth = model.stance === "tuck" ? 2.8 : 2;
+    for (let i = 0; i < 15 + d * 12; i++) {
       const x = (i * 79 + model.distance * 17) % width;
       const y = (i * 131 + model.distance * 11) % height;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + model.lateralVelocity * 0.025, y - 25 - model.speed * 0.18);
+      ctx.lineTo(
+        x + model.lateralVelocity * 0.032,
+        y - 32 - model.speed * 0.27,
+      );
       ctx.stroke();
     }
   }
@@ -324,27 +411,28 @@ function emitSnow(model: GameModel, amount: number, force = 1) {
       vy: 35 + seeded(model) * 75 * force,
       life: 0.45 + seeded(model) * 0.35,
       size: 2 + seeded(model) * 4,
-      color: seeded(model) > 0.25 ? "#ffffff" : "#99dbe8",
+      color: seeded(model) > 0.58 ? "#ffffff" : "#86cfdf",
     });
   }
-  if (model.particles.length > 140) {
-    model.particles.splice(0, model.particles.length - 140);
+  if (model.particles.length > 240) {
+    model.particles.splice(0, model.particles.length - 240);
   }
 }
 
 function collision(model: GameModel) {
   if (model.invulnerable > 0) return;
   const airborne = isAirborne(model);
+  const boardY = GAME.playerY + 23;
 
   for (const obstacle of model.obstacles) {
     if (obstacle.hit) continue;
     const { x, y } = obstacleScreenPosition(model, obstacle);
-    const yGap = Math.abs(y - GAME.playerY);
     const xGap = Math.abs(x - model.playerX);
     let fatal = false;
 
     if (obstacle.type === "crevasse") {
       const crackHalf = trackWidth(obstacle.distance) * obstacle.width * 0.5;
+      const yGap = Math.abs(y - GAME.playerY);
       if (
         yGap < obstacle.height * 0.52 + GAME.playerRadius &&
         Math.abs(model.playerX - trackCenter(obstacle.distance)) < crackHalf &&
@@ -352,13 +440,23 @@ function collision(model: GameModel) {
       ) {
         fatal = true;
       }
-    } else if (
-      yGap < obstacle.height * 0.4 + GAME.playerRadius &&
-      xGap < obstacle.width * 0.35 + GAME.playerRadius
-    ) {
-      if (obstacle.type === "tree" || obstacle.type === "largeRock") {
+    } else if (obstacle.type === "tree") {
+      // Only the clearly marked trunk base is solid. Tree canopy overlap is visual.
+      const trunkBaseY = y + 21;
+      if (
+        Math.abs(trunkBaseY - boardY) < GAME.treeColliderY &&
+        xGap < GAME.treeColliderX
+      ) {
         fatal = true;
-      } else if (!airborne) {
+      }
+    } else {
+      const rockYGap = Math.abs(y - GAME.playerY);
+      const rockHit =
+        rockYGap < obstacle.height * 0.3 + GAME.playerRadius * 0.65 &&
+        xGap < obstacle.width * 0.25 + GAME.playerRadius * 0.7;
+      if (rockHit && obstacle.type === "largeRock") {
+        fatal = true;
+      } else if (rockHit && !airborne) {
         obstacle.hit = true;
         model.speed = Math.max(GAME.minSpeed, model.speed - 20);
         model.lateralVelocity *= -0.45;
@@ -388,6 +486,11 @@ function update(
   model.shake = Math.max(0, model.shake - dt * 34);
   model.invulnerable = Math.max(0, model.invulnerable - dt);
   model.jumpCooldown = Math.max(0, model.jumpCooldown - dt);
+  model.boundaryTurnCooldown = Math.max(
+    0,
+    model.boundaryTurnCooldown - dt,
+  );
+  model.stanceHold = Math.max(0, model.stanceHold - dt);
 
   for (const p of model.particles) {
     p.x += p.vx * dt;
@@ -415,19 +518,24 @@ function update(
   if (model.status !== "PLAYING") return;
 
   if (input.brake) {
+    model.stance = "brake";
+    model.stanceHold = 0.2;
     model.speed -= GAME.braking * dt;
-    if (seeded(model) > 0.55) emitSnow(model, 1, 1);
   } else if (input.accelerate) {
+    model.stance = "tuck";
+    model.stanceHold = 0.2;
     model.speed += GAME.acceleration * dt;
   } else {
+    if (model.stanceHold <= 0) model.stance = "coast";
     const direction = Math.sign(GAME.cruiseSpeed - model.speed);
     model.speed += direction * GAME.cruiseReturn * dt;
   }
-  const dynamicMax = 76 + difficulty(model.distance) * (GAME.maxSpeed - 76);
+  const dynamicMax = 82 + difficulty(model.distance) * (GAME.maxSpeed - 82);
   model.speed = Math.max(GAME.minSpeed, Math.min(dynamicMax, model.speed));
 
   const previousCenter = trackCenter(model.distance);
-  model.distance += (model.speed / 3.6) * dt;
+  const traveled = (model.speed / 3.6) * dt;
+  model.distance += traveled;
   const newCenter = trackCenter(model.distance);
   model.playerX += newCenter - previousCenter;
 
@@ -444,19 +552,44 @@ function update(
 
   const half = trackWidth(model.distance) / 2;
   const center = trackCenter(model.distance);
-  const edgeLimit = half - 15;
-  const offTrack = Math.abs(model.playerX - center) - edgeLimit;
-  if (offTrack > 0) {
-    const inward = Math.sign(center - model.playerX);
-    model.speed = Math.max(GAME.minSpeed, model.speed - dt * (34 + offTrack));
-    model.lateralVelocity += inward * dt * (420 + offTrack * 10);
-    emitSnow(model, 2, 1.2);
-    if (offTrack > 68 && model.distance > 80) {
-      model.status = "CRASHED";
-      model.crashTime = 0;
-      model.shake = 18;
+  const edgeLimit = half - GAME.playerRadius - 7;
+  const laneOffset = model.playerX - center;
+  if (Math.abs(laneOffset) > edgeLimit) {
+    const outsideSide = (Math.sign(laneOffset) || 1) as -1 | 1;
+    const inward = (outsideSide * -1) as -1 | 1;
+    model.playerX = center + outsideSide * edgeLimit;
+    if (model.boundaryTurnCooldown <= 0 || model.edge !== inward) {
+      model.edge = inward;
+      model.queuedEdge = inward;
+      model.boundaryTurnCooldown = GAME.boundaryTurnLock;
+      model.lateralVelocity =
+        inward * Math.max(76, Math.min(132, Math.abs(model.lateralVelocity) * 0.72));
+      model.speed = Math.max(GAME.minSpeed, model.speed - 7);
+      model.shake = Math.max(model.shake, 5);
+      emitSnow(model, 18, 1.5);
     }
   }
+
+  if (!air) {
+    model.trackAccumulator += traveled;
+    while (model.trackAccumulator >= GAME.trackSampleMeters) {
+      model.trackAccumulator -= GAME.trackSampleMeters;
+      model.trackMarks.push({
+        distance: model.distance,
+        x: model.playerX,
+        strength: input.brake ? 1.25 : input.accelerate ? 0.72 : 0.92,
+      });
+    }
+    model.snowAccumulator +=
+      dt * (input.brake ? 70 : input.accelerate ? 18 : 30);
+    while (model.snowAccumulator >= 1) {
+      model.snowAccumulator -= 1;
+      emitSnow(model, 1, input.brake ? 1.65 : input.accelerate ? 0.68 : 0.9);
+    }
+  }
+  model.trackMarks = model.trackMarks.filter(
+    (mark) => mark.distance > model.distance - GAME.trackKeepMeters,
+  );
 
   if (model.jumpTime >= 0) {
     model.jumpTime += dt;
@@ -553,7 +686,7 @@ export function SnowGame() {
 
   const toggleEdge = useCallback(() => {
     const model = modelRef.current;
-    if (model.status !== "PLAYING") return;
+    if (model.status !== "PLAYING" || model.boundaryTurnCooldown > 0) return;
     const next = (model.queuedEdge * -1) as -1 | 1;
     model.queuedEdge = next;
     if (!isAirborne(model)) {
@@ -592,8 +725,18 @@ export function SnowGame() {
       ) {
         event.preventDefault();
       }
-      if (key === "w" || key === "arrowup") inputRef.current.accelerate = true;
-      if (key === "s" || key === "arrowdown") inputRef.current.brake = true;
+      if (key === "w" || key === "arrowup") {
+        inputRef.current.accelerate = true;
+        modelRef.current.stance = "tuck";
+        modelRef.current.stanceHold = 0.24;
+        syncHud();
+      }
+      if (key === "s" || key === "arrowdown") {
+        inputRef.current.brake = true;
+        modelRef.current.stance = "brake";
+        modelRef.current.stanceHold = 0.24;
+        syncHud();
+      }
       if (event.repeat) return;
       if (key === " ") toggleEdge();
       if (key === "j" || key === "shift") jump();
@@ -684,13 +827,22 @@ export function SnowGame() {
           <div className="hud" aria-live="polite">
             <div className="hud-score">
               <div className="hud-distance">{hud.distance.toLocaleString()} m</div>
-              <div className="hud-speed">
+              <div className={`hud-speed is-${hud.stance}`}>
                 <span>{hud.speed} km/h</span>
                 <span className="speed-track">
                   <span
                     className="speed-fill"
                     style={{ width: `${Math.max(4, speedPercent)}%` }}
                   />
+                </span>
+                <span className="hud-mode">
+                  {hud.autoTurn
+                    ? "边界自动换刃"
+                    : hud.stance === "tuck"
+                    ? "俯身加速"
+                    : hud.stance === "brake"
+                      ? "横板刹雪"
+                      : "巡航"}
                 </span>
               </div>
             </div>

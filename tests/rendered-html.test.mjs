@@ -49,6 +49,9 @@ test("keeps core game contracts explicit and configurable", async () => {
   assert.match(config, /minSpeed:\s*30/);
   assert.match(config, /edgeAcceleration/);
   assert.match(config, /jumpDuration/);
+  assert.match(config, /boundaryTurnLock/);
+  assert.match(config, /trackSampleMeters/);
+  assert.match(config, /treeColliderX/);
   assert.match(config, /"START"[\s\S]*"COUNTDOWN"[\s\S]*"PLAYING"/);
   assert.match(engine, /localStorage\.getItem\("snowline-best"\)/);
   assert.match(engine, /spawnPattern/);
@@ -57,6 +60,13 @@ test("keeps core game contracts explicit and configurable", async () => {
   assert.match(game, /Math\.min\(0\.034/);
   assert.match(game, /visibilitychange/);
   assert.match(game, /obstacle\.type === "crevasse"/);
+  assert.match(game, /Only the clearly marked trunk base is solid/);
+  assert.match(game, /model\.edge = inward/);
+  assert.match(game, /model\.queuedEdge = inward/);
+  assert.match(game, /model\.trackMarks\.push/);
+  assert.match(game, /model\.stance = "tuck"/);
+  assert.match(game, /model\.stance = "brake"/);
+  assert.doesNotMatch(game, /offTrack > 68/);
   assert.match(layout, /lang="zh-CN"/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });
