@@ -184,6 +184,10 @@ test("keeps core game contracts explicit and configurable", async () => {
   assert.match(game, /ctx\.transform\(bodyWidthScale, depthShear, 0, 1, 0, 0\)/);
   assert.match(game, /createLinearGradient\(-14, 0, 14, 0\)/);
   assert.match(game, /function drawRiderArm/);
+  assert.match(game, /ctx\.lineTo\(elbow\.x, elbow\.y\)/);
+  assert.match(game, /const forearmAngle = Math\.atan2/);
+  assert.match(game, /function applyUpperBodyLean/);
+  assert.equal((game.match(/applyUpperBodyLean\(ctx, tuck, tuckSide\)/g) ?? []).length, 3);
   assert.match(game, /resolveCarveUpperBodyProjection/);
   assert.match(game, /headScaleCorrection/);
   assert.match(game, /A crash rotates the already assembled carve pose/);
@@ -211,6 +215,11 @@ test("keeps core game contracts explicit and configurable", async () => {
   assert.match(turning, /headWidthScale: 0\.7 \+ facingAmount \* 0\.3/);
   assert.match(turning, /depthShear: sideAmount \* 0\.18/);
   assert.match(turning, /function resolveCarveUpperBodyProjection/);
+  assert.match(turning, /function resolveCarveUpperBodyProjection[\s\S]*projectArmPoint/);
+  assert.match(turning, /leftElbow = projectArmPoint\(12\.2, 1\.6, elbowY\)/);
+  assert.match(turning, /rightElbow = projectArmPoint\(-12\.2, -1\.6, elbowY\)/);
+  assert.match(turning, /leftArmAlpha: 0\.94 \+ view\.sideAmount \* 0\.06/);
+  assert.match(turning, /rightArmScale: 1 - view\.sideAmount \* 0\.16/);
   assert.match(turning, /leftShoulder/);
   assert.match(turning, /rightShoulder/);
   assert.match(turning, /function resolveCarveBindingProjection/);

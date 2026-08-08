@@ -276,14 +276,51 @@ test("shoulders and arms gain continuous depth through front side and back", () 
       1e-9,
   );
   assert.ok(skeletons[16].leftShoulder.y > skeletons[16].rightShoulder.y);
+  assert.ok(skeletons[16].leftElbow.x > skeletons[16].rightElbow.x);
+  assert.ok(skeletons[16].leftHand.x > skeletons[16].leftElbow.x);
+  assert.ok(skeletons[16].rightHand.x < skeletons[16].rightElbow.x);
+  assert.equal(skeletons[16].leftArmAlpha, 1);
+  assert.ok(Math.abs(skeletons[16].rightArmAlpha - 0.66) < 1e-9);
+  assert.equal(skeletons[16].leftArmScale, 1.04);
+  assert.equal(skeletons[16].rightArmScale, 0.84);
   assert.ok(skeletons.at(-1).leftShoulder.x < skeletons.at(-1).rightShoulder.x);
 
   for (let index = 1; index < skeletons.length; index++) {
     const previous = skeletons[index - 1];
     const current = skeletons[index];
-    for (const point of ["leftShoulder", "rightShoulder", "leftHand", "rightHand"]) {
-      assert.ok(Math.abs(current[point].x - previous[point].x) < 1.4);
+    for (const point of [
+      "leftShoulder",
+      "rightShoulder",
+      "leftElbow",
+      "rightElbow",
+      "leftHand",
+      "rightHand",
+    ]) {
+      assert.ok(Math.abs(current[point].x - previous[point].x) < 1.6);
       assert.ok(Math.abs(current[point].y - previous[point].y) < 0.5);
+    }
+    for (const property of [
+      "leftArmAlpha",
+      "rightArmAlpha",
+      "leftArmScale",
+      "rightArmScale",
+    ]) {
+      assert.ok(Math.abs(current[property] - previous[property]) < 0.03);
+    }
+  }
+
+  for (const skeleton of skeletons) {
+    for (const side of ["left", "right"]) {
+      const shoulder = skeleton[`${side}Shoulder`];
+      const elbow = skeleton[`${side}Elbow`];
+      const hand = skeleton[`${side}Hand`];
+      const upperArmLength = Math.hypot(
+        elbow.x - shoulder.x,
+        elbow.y - shoulder.y,
+      );
+      const forearmLength = Math.hypot(hand.x - elbow.x, hand.y - elbow.y);
+      assert.ok(upperArmLength >= 10 && upperArmLength <= 12.2);
+      assert.ok(forearmLength >= 12 && forearmLength <= 16);
     }
   }
 });

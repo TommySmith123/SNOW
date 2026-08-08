@@ -188,36 +188,43 @@ export function resolveCarveUpperBodyProjection(
   tuck: boolean,
 ) {
   const shoulderY = tuck ? -13 : -18;
-  const leftShoulder = {
-    x: view.torsoOffsetX + view.facingCosine * 10,
-    y: shoulderY + view.sideAmount * 3.2,
-  };
-  const rightShoulder = {
-    x: view.torsoOffsetX - view.facingCosine * 10,
-    y: shoulderY - view.sideAmount * 3.2,
-  };
-  const leftHand = {
-    x: view.torsoOffsetX + view.facingCosine * 5 + view.sideAmount * 2.2,
-    y: (tuck ? 4 : 7) + view.sideAmount * 1.7,
-  };
-  const rightHand = {
-    x: view.torsoOffsetX - view.facingCosine * 5 - view.sideAmount * 1.2,
-    y: (tuck ? 3 : 6) - view.sideAmount * 1.5,
-  };
+  const elbowY = tuck ? -5 : -7;
+  const handY = tuck ? 3.5 : 6.5;
+  // Project a body-local point through the same yaw used by the torso. The
+  // local lateral coordinate flips continuously from front to back, while the
+  // depth coordinate separates the two arms only during the side view.
+  const projectArmPoint = (
+    lateral: number,
+    depth: number,
+    vertical: number,
+  ) => ({
+    x:
+      view.torsoOffsetX +
+      lateral * view.facingCosine +
+      depth * view.sideAmount,
+    y: vertical + lateral * view.sideAmount * 0.32,
+  });
+  const leftShoulder = projectArmPoint(10, 0, shoulderY);
+  const rightShoulder = projectArmPoint(-10, 0, shoulderY);
+  // Both elbows sit outside their shoulders before the forearms relax inward.
+  // Opposite depth values preserve anatomical identity and provide a readable
+  // near/far silhouette without ever swapping the arms at the carve apex.
+  const leftElbow = projectArmPoint(12.2, 1.6, elbowY);
+  const rightElbow = projectArmPoint(-12.2, -1.6, elbowY);
+  const leftHand = projectArmPoint(6.4, 3.6, handY + 0.5);
+  const rightHand = projectArmPoint(-6.4, -3.6, handY - 0.5);
 
   return {
     leftShoulder,
     rightShoulder,
     leftHand,
     rightHand,
-    leftElbow: {
-      x: (leftShoulder.x + leftHand.x) / 2 + 3 * view.facingCosine,
-      y: (leftShoulder.y + leftHand.y) / 2,
-    },
-    rightElbow: {
-      x: (rightShoulder.x + rightHand.x) / 2 - 3 * view.facingCosine,
-      y: (rightShoulder.y + rightHand.y) / 2,
-    },
+    leftElbow,
+    rightElbow,
+    leftArmAlpha: 0.94 + view.sideAmount * 0.06,
+    rightArmAlpha: 0.94 - view.sideAmount * 0.28,
+    leftArmScale: 1 + view.sideAmount * 0.04,
+    rightArmScale: 1 - view.sideAmount * 0.16,
   };
 }
 

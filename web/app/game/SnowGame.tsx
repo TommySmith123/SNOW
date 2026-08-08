@@ -819,21 +819,57 @@ function drawRiderArm(
   hand: { x: number; y: number },
   color: string,
   alpha: number,
+  depthScale: number,
 ) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#080a0d";
-  ctx.lineWidth = 11;
+  ctx.lineWidth = 11 * depthScale;
   ctx.beginPath();
   ctx.moveTo(shoulder.x, shoulder.y);
-  ctx.quadraticCurveTo(elbow.x, elbow.y, hand.x, hand.y);
+  // The stroke passes through the elbow: it is a real joint, not a Bézier
+  // control point that the sleeve misses while turning.
+  ctx.lineTo(elbow.x, elbow.y);
+  ctx.lineTo(hand.x, hand.y);
   ctx.stroke();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 7 * depthScale;
+  ctx.stroke();
+
+  // A small glove closes the forearm and rotates with its direction, making
+  // the hand readable without creating an oversized detached circle.
+  const forearmAngle = Math.atan2(hand.y - elbow.y, hand.x - elbow.x);
+  ctx.save();
+  ctx.translate(hand.x, hand.y);
+  ctx.rotate(forearmAngle);
+  ctx.fillStyle = "#151a22";
+  ctx.strokeStyle = "#080a0d";
+  ctx.lineWidth = 2.2 * depthScale;
+  ctx.beginPath();
+  ctx.ellipse(
+    1.1 * depthScale,
+    0,
+    4.3 * depthScale,
+    3.4 * depthScale,
+    0,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
   ctx.stroke();
   ctx.restore();
+  ctx.restore();
+}
+
+function applyUpperBodyLean(
+  ctx: CanvasRenderingContext2D,
+  tuck: boolean,
+  tuckSide: number,
+) {
+  ctx.translate(tuck ? tuckSide * 6 : 0, tuck ? 5 : 0);
+  ctx.rotate(tuck ? -tuckSide * 0.24 : 0);
 }
 
 function drawBoarder(
@@ -927,6 +963,10 @@ function drawBoarder(
     rightHand,
     leftElbow,
     rightElbow,
+    leftArmAlpha,
+    rightArmAlpha,
+    leftArmScale,
+    rightArmScale,
   } = resolveCarveUpperBodyProjection(carveView, tuck);
   const projectedLegs = resolveCarveLegProjection(
     carveView,
@@ -1107,24 +1147,27 @@ function drawBoarder(
   ctx.stroke();
   drawPantsDecoration(ctx, pantsStyle, legs);
 
-  // The far arm sits behind the torso. At the side-view apex its raised
-  // shoulder and reduced opacity create depth without a discrete layer swap.
+  const tuckSide = carving ? carveFaceBlend : model.edge;
+  // The far arm sits behind the torso. It shares the same lean as the jacket,
+  // while continuous depth styling avoids a discrete layer or identity swap.
   if (carving) {
+    ctx.save();
+    applyUpperBodyLean(ctx, tuck, tuckSide);
     drawRiderArm(
       ctx,
       rightShoulder,
       rightElbow,
       rightHand,
       jacketStyle.color,
-      0.58 + carveFrontAmount * 0.24 + carveBackAmount * 0.12,
+      rightArmAlpha,
+      rightArmScale,
     );
+    ctx.restore();
   }
 
   // Black hoodie with a pale-blue heart/deer emblem.
   ctx.save();
-  const tuckSide = carving ? carveFaceBlend : model.edge;
-  ctx.translate(tuck ? tuckSide * 6 : 0, tuck ? 5 : 0);
-  ctx.rotate(tuck ? -tuckSide * 0.24 : 0);
+  applyUpperBodyLean(ctx, tuck, tuckSide);
   // One perspective transform drives the jacket, head, hair and equipment.
   // Horizontal compression supplies yaw while the y shear separates the near
   // and far shoulders, so the side view reads as volume rather than a cutout.
@@ -1368,14 +1411,18 @@ function drawBoarder(
   // The near arm stays in front of the torso throughout the same continuous
   // yaw, so the rider gains a readable shoulder/arm volume at every angle.
   if (carving) {
+    ctx.save();
+    applyUpperBodyLean(ctx, tuck, tuckSide);
     drawRiderArm(
       ctx,
       leftShoulder,
       leftElbow,
       leftHand,
       jacketStyle.color,
-      0.9,
+      leftArmAlpha,
+      leftArmScale,
     );
+    ctx.restore();
   }
   ctx.restore(); // brake/tuck body frame
 
