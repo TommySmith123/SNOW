@@ -10,15 +10,15 @@ export function safeBest(): number {
   }
 }
 
-export function createGame(best = 0): GameModel {
-  const seed = Math.floor(Math.random() * 2_147_483_647) || 1;
+export function createGame(best = 0, raceSeed?: number, startX?: number): GameModel {
+  const seed = raceSeed ?? (Math.floor(Math.random() * 2_147_483_647) || 1);
   return {
     status: "START",
     distance: 0,
     speed: GAME.cruiseSpeed,
     best,
     isNewBest: false,
-    playerX: GAME.width / 2 - 42,
+    playerX: startX ?? GAME.width / 2 - 42,
     lateralVelocity: 0,
     edge: 1,
     queuedEdge: 1,
@@ -95,9 +95,11 @@ function addObstacle(
 }
 
 export function spawnPattern(model: GameModel) {
-  const d = difficulty(model.distance);
-  const roll = seeded(model);
   const at = model.nextSpawn;
+  // Difficulty is derived from the obstacle's world position so a shared seed
+  // produces the same course regardless of either player's frame rate or speed.
+  const d = difficulty(at);
+  const roll = seeded(model);
 
   if (model.distance < 220 || roll < 0.28) {
     const lane = seeded(model) < 0.5 ? -0.42 : 0.42;
@@ -126,8 +128,8 @@ export function obstacleScreenPosition(model: GameModel, obstacle: Obstacle) {
   };
 }
 
-export function resetRun(model: GameModel) {
-  const fresh = createGame(model.best);
+export function resetRun(model: GameModel, raceSeed?: number, startX?: number) {
+  const fresh = createGame(model.best, raceSeed, startX);
   Object.assign(model, fresh, { status: "COUNTDOWN" });
 }
 

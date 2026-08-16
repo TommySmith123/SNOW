@@ -23,6 +23,23 @@ import {
   trackCenter,
   trackWidth,
 } from "./engine";
+import type {
+  RaceLocalSnapshot,
+  RacePlayerSnapshot,
+  RaceRoomSnapshot,
+} from "../race/types";
+
+export interface RaceGameBinding {
+  room: RaceRoomSnapshot;
+  slot: 1 | 2;
+  onSnapshot(snapshot: RaceLocalSnapshot): void;
+  onExit(): void;
+}
+
+interface SnowGameProps {
+  onExit?: () => void;
+  race?: RaceGameBinding;
+}
 
 type HudState = {
   status: GameStatus;
@@ -163,7 +180,11 @@ function drawCrevasse(
   ctx.stroke();
 }
 
-function drawBoarder(ctx: CanvasRenderingContext2D, model: GameModel) {
+function drawBoarder(
+  ctx: CanvasRenderingContext2D,
+  model: GameModel,
+  accent = "#d7ff45",
+) {
   const air = jumpHeight(model);
   const lean = Math.max(-0.5, Math.min(0.5, model.lateralVelocity / 280));
   const y = GAME.playerY - air;
@@ -223,7 +244,7 @@ function drawBoarder(ctx: CanvasRenderingContext2D, model: GameModel) {
   ctx.save();
   ctx.translate(tuck ? model.edge * 6 : 0, tuck ? 5 : 0);
   ctx.rotate(tuck ? -model.edge * 0.24 : brake ? model.edge * 0.12 : 0);
-  ctx.fillStyle = "#d7ff45";
+  ctx.fillStyle = accent;
   ctx.strokeStyle = "#071b2b";
   ctx.lineWidth = 4;
   roundedRect(ctx, -14, tuck ? -18 : -22, 28, tuck ? 29 : 35, 9);
@@ -291,10 +312,18 @@ function drawTracks(ctx: CanvasRenderingContext2D, model: GameModel) {
   }
 }
 
-function render(ctx: CanvasRenderingContext2D, model: GameModel) {
+function render(
+  ctx: CanvasRenderingContext2D,
+  model: GameModel,
+  remote?: RacePlayerSnapshot,
+) {
   const { width, height } = GAME;
-  const shakeX = model.shake > 0 ? (seeded(model) - 0.5) * model.shake : 0;
-  const shakeY = model.shake > 0 ? (seeded(model) - 0.5) * model.shake : 0;
+  const followRemote =
+    remote && !["PLAYING", "COUNTDOWN"].includes(model.status) && remote.alive;
+  const cameraDistance = followRemote ? remote.distance : model.distance;
+  const viewModel: GameModel = { ...model, distance: cameraDistance };
+  const shakeX = model.shake > 0 ? (seeded(viewModel) - 0.5) * model.shake : 0;
+  const shakeY = model.shake > 0 ? (seeded(viewModel) - 0.5) * model.shake : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.save();
@@ -311,7 +340,7 @@ function render(ctx: CanvasRenderingContext2D, model: GameModel) {
   const pointsRight: Array<[number, number]> = [];
   for (let y = -40; y <= height + 40; y += 32) {
     const worldDistance =
-      model.distance + (y - GAME.playerY) / GAME.metersToPixels;
+      cameraDistance + (y - GAME.playerY) / GAME.metersToPixels;
     const center = trackCenter(worldDistance);
     const half = trackWidth(worldDistance) / 2;
     pointsLeft.push([center - half, y]);
@@ -340,8 +369,8 @@ function render(ctx: CanvasRenderingContext2D, model: GameModel) {
   ctx.setLineDash([]);
 
   for (let i = 0; i < 20; i++) {
-    const worldMark = Math.floor(model.distance / 18) * 18 + i * 18 - 105;
-    const y = GAME.playerY + (worldMark - model.distance) * GAME.metersToPixels;
+    const worldMark = Math.floor(cameraDistance / 18) * 18 + i * 18 - 105;
+    const y = GAME.playerY + (worldMark - cameraDistance) * GAME.metersToPixels;
     if (y < -20 || y > height + 20) continue;
     const center = trackCenter(worldMark);
     const half = trackWidth(worldMark) * 0.35;
@@ -354,16 +383,16 @@ function render(ctx: CanvasRenderingContext2D, model: GameModel) {
     ctx.stroke();
   }
 
-  drawTracks(ctx, model);
+  drawTracks(ctx, viewModel);
 
   const visible = model.obstacles
-    .map((obstacle) => ({ obstacle, ...obstacleScreenPosition(model, obstacle) }))
+    .map((obstacle) => ({ obstacle, ...obstacleScreenPosition(viewModel, obstacle) }))
     .filter((item) => item.y > -90 && item.y < height + 100)
     .sort((a, b) => a.y - b.y);
 
   for (const { obstacle, x, y } of visible) {
     if (obstacle.type === "crevasse") {
-      drawCrevasse(ctx, model, obstacle, y);
+      drawCrevasse(ctx, viewModel, obstacle, y);
     } else if (obstacle.type === "tree") {
       drawTree(ctx, x, y, obstacle.hit ? 0.92 : 1);
     } else {
@@ -379,7 +408,38 @@ function render(ctx: CanvasRenderingContext2D, model: GameModel) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-  drawBoarder(ctx, model);
+  const localY = GAME.playerY + (model.distance - cameraDistance) * GAME.metersToPixels;
+  if (localY > -100 && localY < height + 110) {
+    ctx.save();
+    ctx.translate(0, localY - GAME.playerY);
+    drawBoarder(ctx, model);
+    ctx.restore();
+  }
+  if (remote) {
+    const remoteY =
+      GAME.playerY + (remote.distance - cameraDistance) * GAME.metersToPixels;
+    if (remoteY > -100 && remoteY < height + 110) {
+      const remoteModel: GameModel = {
+        ...model,
+        distance: remote.distance,
+        playerX: remote.x,
+        speed: remote.speed,
+        edge: remote.edge,
+        queuedEdge: remote.edge,
+        stance: remote.stance,
+        jumpTime: remote.airborne ? GAME.jumpDuration * 0.45 : -1,
+        status: remote.alive ? "PLAYING" : "CRASHED",
+      };
+      ctx.save();
+      ctx.translate(0, remoteY - GAME.playerY);
+      drawBoarder(ctx, remoteModel, "#ff7b6b");
+      ctx.fillStyle = "rgba(7,27,43,.82)";
+      ctx.font = "900 16px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(remote.name, remote.x, GAME.playerY - 58);
+      ctx.restore();
+    }
+  }
 
   const d = difficulty(model.distance);
   if (model.speed > 56) {
@@ -482,6 +542,7 @@ function update(
   input: InputState,
   dt: number,
   onLand: () => void,
+  onRunFinished: (model: GameModel) => void = finishRun,
 ) {
   model.shake = Math.max(0, model.shake - dt * 34);
   model.invulnerable = Math.max(0, model.invulnerable - dt);
@@ -511,7 +572,7 @@ function update(
 
   if (model.status === "CRASHED") {
     model.crashTime += dt;
-    if (model.crashTime >= GAME.crashDuration) finishRun(model);
+    if (model.crashTime >= GAME.crashDuration) onRunFinished(model);
     return;
   }
 
@@ -648,30 +709,46 @@ function useAudio() {
   return ping;
 }
 
-export function SnowGame() {
+export function SnowGame({ onExit, race }: SnowGameProps = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const modelRef = useRef<GameModel>(createGame());
+  const startX = race
+    ? GAME.width / 2 + (race.slot === 1 ? -58 : 58)
+    : undefined;
+  const modelRef = useRef<GameModel>(createGame(0, race?.room.seed, startX));
   const inputRef = useRef<InputState>({ accelerate: false, brake: false });
   const rafRef = useRef(0);
   const lastTimeRef = useRef(0);
   const hudTimeRef = useRef(0);
+  const networkTimeRef = useRef(0);
   const ping = useAudio();
-  const [hud, setHud] = useState<HudState>(() => hudFrom(modelRef.current));
+  const [hud, setHud] = useState<HudState>(() =>
+    hudFrom(createGame(0, race?.room.seed, startX)),
+  );
+  const remotePlayer = race?.room.players.find((player) => player.slot !== race.slot);
+  const raceRef = useRef(race);
+  const remotePlayerRef = useRef(remotePlayer);
+
+  useEffect(() => {
+    raceRef.current = race;
+    remotePlayerRef.current = remotePlayer;
+  }, [race, remotePlayer]);
 
   const syncHud = useCallback(() => {
     setHud(hudFrom(modelRef.current));
   }, []);
 
   const start = useCallback(() => {
+    if (race) return;
     const model = modelRef.current;
     if (model.status === "START" || model.status === "GAME_OVER") {
       resetRun(model);
       ping(620, 0.12);
       syncHud();
     }
-  }, [ping, syncHud]);
+  }, [ping, race, syncHud]);
 
   const togglePause = useCallback(() => {
+    if (race) return;
     const model = modelRef.current;
     if (model.status === "PLAYING") {
       model.status = "PAUSED";
@@ -682,7 +759,7 @@ export function SnowGame() {
       ping(420, 0.08);
     }
     syncHud();
-  }, [ping, syncHud]);
+  }, [ping, race, syncHud]);
 
   const toggleEdge = useCallback(() => {
     const model = modelRef.current;
@@ -711,9 +788,42 @@ export function SnowGame() {
   }, [ping]);
 
   useEffect(() => {
-    modelRef.current.best = safeBest();
+    if (!race) modelRef.current.best = safeBest();
     syncHud();
-  }, [syncHud]);
+  }, [race, syncHud]);
+
+  useEffect(() => {
+    if (!race) return;
+    const model = modelRef.current;
+    const player = race.room.players.find((item) => item.slot === race.slot);
+    const slotX = GAME.width / 2 + (race.slot === 1 ? -58 : 58);
+    if (race.room.status === "waiting") {
+      resetRun(model, race.room.seed, slotX);
+      model.status = "START";
+    } else if (race.room.status === "countdown") {
+      if (model.status === "START" || model.status === "GAME_OVER") {
+        resetRun(model, race.room.seed, slotX);
+      }
+      model.status = "COUNTDOWN";
+      model.countdown = Math.max(
+        0,
+        ((race.room.startsAt ?? Date.now()) - Date.now()) / 1000,
+      );
+    } else if (race.room.status === "running") {
+      if (model.status === "START" || model.status === "COUNTDOWN") {
+        model.status = "PLAYING";
+        model.countdown = 0;
+        lastTimeRef.current = performance.now();
+      }
+      if (player && !player.alive && model.status === "PLAYING") {
+        model.status = "CRASHED";
+        model.crashTime = 0;
+      }
+    } else if (race.room.status === "finished") {
+      if (model.status !== "CRASHED") model.status = "GAME_OVER";
+    }
+    syncHud();
+  }, [race, syncHud]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -750,7 +860,7 @@ export function SnowGame() {
     };
     const onBlur = () => {
       inputRef.current = { accelerate: false, brake: false };
-      if (modelRef.current.status === "PLAYING") {
+      if (!race && modelRef.current.status === "PLAYING") {
         modelRef.current.status = "PAUSED";
         syncHud();
       }
@@ -765,7 +875,7 @@ export function SnowGame() {
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onBlur);
     };
-  }, [jump, start, syncHud, toggleEdge, togglePause]);
+  }, [jump, race, start, syncHud, toggleEdge, togglePause]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -776,8 +886,46 @@ export function SnowGame() {
       const rawDt = lastTimeRef.current ? (time - lastTimeRef.current) / 1000 : 0;
       const dt = Math.min(0.034, Math.max(0, rawDt));
       lastTimeRef.current = time;
-      update(modelRef.current, inputRef.current, dt, () => ping(170, 0.07, 0.03));
-      render(ctx, modelRef.current);
+      const model = modelRef.current;
+      const activeRace = raceRef.current;
+      const activeRemote = remotePlayerRef.current;
+      update(
+        model,
+        inputRef.current,
+        dt,
+        () => ping(170, 0.07, 0.03),
+        activeRace ? (finished) => { finished.status = "GAME_OVER"; } : finishRun,
+      );
+      if (activeRace && model.distance >= activeRace.room.targetDistance) {
+        model.distance = activeRace.room.targetDistance;
+      }
+      if (
+        activeRace &&
+        activeRemote?.alive &&
+        model.status !== "PLAYING" &&
+        model.status !== "COUNTDOWN"
+      ) {
+        while (model.nextSpawn < activeRemote.distance + GAME.spawnAheadMeters) {
+          spawnPattern(model);
+        }
+        model.obstacles = model.obstacles.filter(
+          (obstacle) =>
+            obstacle.distance > activeRemote.distance - GAME.cleanupBehindMeters,
+        );
+      }
+      render(ctx, model, activeRemote);
+      if (activeRace && time - networkTimeRef.current > 110) {
+        networkTimeRef.current = time;
+        activeRace.onSnapshot({
+          distance: model.distance,
+          x: model.playerX,
+          speed: model.speed,
+          edge: model.edge,
+          stance: model.stance,
+          airborne: isAirborne(model),
+          alive: model.status !== "CRASHED" && model.status !== "GAME_OVER",
+        });
+      }
       if (time - hudTimeRef.current > 90) {
         hudTimeRef.current = time;
         setHud(hudFrom(modelRef.current));
@@ -799,17 +947,32 @@ export function SnowGame() {
         : hud.countdown > 1
           ? "1"
           : "GO";
+  const raceWon = Boolean(
+    race?.room.winnerSlot && race.room.winnerSlot === race.slot,
+  );
+  const raceDraw = Boolean(race && race.room.winnerSlot === null);
+  const raceResultTitle = raceDraw ? "平局" : raceWon ? "你赢了" : "对手获胜";
+  const raceResultCopy =
+    race?.room.outcome === "collision-draw"
+      ? "双方相撞，同时摔倒"
+      : race?.room.outcome === "distance-draw"
+        ? "双方最终距离相同"
+        : race?.room.outcome === "distance"
+          ? "双方都摔倒，按最终距离结算"
+          : "率先抵达本局终点";
 
   return (
     <main className="game-shell">
       <section className="brand-panel" aria-label="游戏介绍">
-        <p className="eyebrow">Endless alpine run</p>
+        <p className="eyebrow">{race ? "Two rider race" : "Endless alpine run"}</p>
         <h1>
           雪线
           <span>SNOWLINE</span>
         </h1>
         <p className="brand-copy">
-          雪道不会等你。读懂路线、踩准换刃节奏，在失控边缘追逐更远的那一米。
+          {race
+            ? `房间 ${race.room.code} · 终点 ${race.room.targetDistance.toLocaleString()} 米。`
+            : "雪道不会等你。读懂路线、踩准换刃节奏，在失控边缘追逐更远的那一米。"}
         </p>
         <div className="brand-rule" />
       </section>
@@ -820,13 +983,24 @@ export function SnowGame() {
           className="game-canvas"
           width={GAME.width}
           height={GAME.height}
-          aria-label="无限滑雪游戏画布"
+          aria-label={race ? "双人竞速滑雪游戏画布" : "无限滑雪游戏画布"}
         />
 
         {hud.status !== "START" && hud.status !== "GAME_OVER" && (
           <div className="hud" aria-live="polite">
             <div className="hud-score">
               <div className="hud-distance">{hud.distance.toLocaleString()} m</div>
+              {race && (
+                <div className="race-progress-line">
+                  终点 {race.room.targetDistance.toLocaleString()} m
+                  {remotePlayer && (
+                    <span>
+                      {remotePlayer.name} {Math.floor(remotePlayer.distance).toLocaleString()} m
+                      {!remotePlayer.alive ? " · 已摔倒" : ""}
+                    </span>
+                  )}
+                </div>
+              )}
               <div className={`hud-speed is-${hud.stance}`}>
                 <span>{hud.speed} km/h</span>
                 <span className="speed-track">
@@ -846,7 +1020,7 @@ export function SnowGame() {
                 </span>
               </div>
             </div>
-            {(hud.status === "PLAYING" || hud.status === "PAUSED") && (
+            {!race && (hud.status === "PLAYING" || hud.status === "PAUSED") && (
               <button
                 className="pause-button"
                 type="button"
@@ -859,7 +1033,7 @@ export function SnowGame() {
           </div>
         )}
 
-        {hud.status === "START" && (
+        {!race && hud.status === "START" && (
           <div className="overlay">
             <div className="overlay-card">
               <p className="micro-label">Edge. Commit. Fly.</p>
@@ -873,6 +1047,11 @@ export function SnowGame() {
               <button className="primary-button" type="button" onClick={start}>
                 开始滑行 · ENTER
               </button>
+              {onExit && (
+                <button className="secondary-button" type="button" onClick={onExit}>
+                  返回模式选择
+                </button>
+              )}
               <div className="control-strip" aria-label="操作说明">
                 <span><kbd>SPACE</kbd>换刃</span>
                 <span><kbd>W / S</kbd>调速</span>
@@ -888,7 +1067,7 @@ export function SnowGame() {
           </div>
         )}
 
-        {hud.status === "PAUSED" && (
+        {!race && hud.status === "PAUSED" && (
           <div className="overlay">
             <div className="overlay-card">
               <p className="micro-label">Run held</p>
@@ -901,7 +1080,7 @@ export function SnowGame() {
           </div>
         )}
 
-        {hud.status === "GAME_OVER" && (
+        {!race && hud.status === "GAME_OVER" && (
           <div className="overlay">
             <div className="overlay-card">
               <p className="micro-label">Run complete</p>
@@ -918,11 +1097,43 @@ export function SnowGame() {
                 className="secondary-button"
                 type="button"
                 onClick={() => {
+                  if (onExit) {
+                    onExit();
+                    return;
+                  }
                   modelRef.current.status = "START";
                   syncHud();
                 }}
               >
-                返回开始
+                {onExit ? "返回模式选择" : "返回开始"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {race && hud.status === "GAME_OVER" && race.room.status !== "finished" && (
+          <div className="spectator-banner" aria-live="polite">
+            <strong>你已摔倒</strong>
+            <span>正在观看 {remotePlayer?.name ?? "对手"} 继续比赛</span>
+          </div>
+        )}
+
+        {race && race.room.status === "finished" && (
+          <div className="overlay">
+            <div className="overlay-card">
+              <p className="micro-label">Race complete</p>
+              <h2 className="overlay-title">{raceResultTitle}</h2>
+              <p className="record">{raceResultCopy}</p>
+              <div className="race-results">
+                {race.room.players.map((player) => (
+                  <div key={player.slot} className={player.slot === race.room.winnerSlot ? "is-winner" : ""}>
+                    <span>{player.name}{player.slot === race.slot ? "（你）" : ""}</span>
+                    <strong>{Math.floor(player.distance).toLocaleString()} m</strong>
+                  </div>
+                ))}
+              </div>
+              <button className="primary-button" type="button" onClick={race.onExit}>
+                返回竞速大厅
               </button>
             </div>
           </div>

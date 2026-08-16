@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
 
-const title = "雪线 Snowline — 单板无尽滑雪";
-const description = "换刃、控速、腾空，在不断变化的雪道上刷新你的最远纪录。";
+const title = "雪线 Snowline — 无尽滑雪与双人竞速";
+const description = "独自挑战无尽雪道，或创建双人房间，与朋友从同一起点竞速到终点。";
 
 export async function generateMetadata(): Promise<Metadata> {
   const requestHeaders = await headers();

@@ -1,6 +1,13 @@
 # 雪线 Snowline
 
-一款桌面浏览器优先的 2D 单板无尽滑雪游戏。
+一款桌面浏览器优先的 2D 单板滑雪游戏，包含标准无尽模式和双人在线竞速模式。
+
+## 游戏模式
+
+- **标准无尽模式**：保留原版单人玩法，本地保存最远纪录。
+- **双人竞速模式**：创建六位房间码，设置 `500–20000` 米终点（默认 `3000` 米），双方准备后在同一条雪道统一倒计时出发。
+
+竞速中一方摔倒后，另一方仍可继续，摔倒者自动进入观战。有人抵达终点时立即获胜；两人都摔倒时比较距离；玩家碰撞并同时摔倒时判为平局。
 
 ## 操作
 
@@ -15,7 +22,9 @@
 
 ## 开发
 
-项目使用 vinext 与 Canvas 2D。关键手感参数集中在 `app/game/config.ts`，游戏状态、生成和轨道逻辑位于 `app/game/engine.ts`，渲染与输入位于 `app/game/SnowGame.tsx`。
+项目使用 vinext、Canvas 2D 与 Cloudflare D1。关键手感参数集中在 `app/game/config.ts`，游戏状态、确定性雪道生成和轨道逻辑位于 `app/game/engine.ts`，渲染与输入位于 `app/game/SnowGame.tsx`。
+
+联机房间界面由 `app/race/RaceLobby.tsx` 管理，权威房间状态和结算入口为 `app/api/race/route.ts`，纯比赛规则位于 `app/race/rules.ts` 并由自动化测试覆盖。房间记录存储在 D1 的 `race_rooms` 与 `race_players` 表中；发布时迁移来自 `drizzle/`。
 
 ```bash
 npm ci

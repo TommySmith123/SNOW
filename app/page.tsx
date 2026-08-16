@@ -1,5 +1,5 @@
-import { SnowGame } from "./game/SnowGame";
+import { GameHub } from "./GameHub";
 
 export default function Home() {
-  return <SnowGame />;
+  return <GameHub />;
 }
