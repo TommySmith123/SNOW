@@ -350,7 +350,7 @@ test("keeps PWA and native mobile delivery separate", async () => {
   assert.match(mobileCss, /\.touch-brake\s*\{[\s\S]*?grid-area:\s*brake/);
   assert.match(mobileCss, /\.touch-accelerate\s*\{[\s\S]*?grid-area:\s*accelerate/);
   assert.match(mobileCss, /5\.4rem minmax\(1\.2rem, 1fr\) 5\.4rem/);
-  assert.match(mobileCss, /bottom:\s*max\([\s\S]*?env\(safe-area-inset-bottom\)[\s\S]*?2\.5rem/);
+  assert.match(mobileCss, /bottom:\s*max\([\s\S]*?1rem[\s\S]*?env\(safe-area-inset-bottom\)[\s\S]*?0\.75rem/);
   assert.match(mobileCss, /\.touch-edge,[\s\S]*\.touch-brake,[\s\S]*\.touch-accelerate\s*\{[\s\S]*?width:\s*5\.4rem;[\s\S]*?height:\s*5\.4rem/);
   assert.doesNotMatch(mobileCss, /opacity:\s*0/);
   assert.match(mobileCss, /\.touch-edge::before\s*\{[\s\S]*?content:\s*"↔"/);
@@ -360,7 +360,7 @@ test("keeps PWA and native mobile delivery separate", async () => {
   assert.match(globalCss, /@media \(max-width:\s*980px\)/);
   assert.match(globalCss, /"edge \. jump" 5\.4rem[\s\S]*"brake \. accelerate" 5\.4rem/);
   assert.match(globalCss, /5\.4rem minmax\(1\.2rem, 1fr\) 5\.4rem/);
-  assert.match(globalCss, /bottom:\s*max\([\s\S]*?env\(safe-area-inset-bottom\)[\s\S]*?2\.5rem/);
+  assert.match(globalCss, /bottom:\s*max\([\s\S]*?1rem[\s\S]*?env\(safe-area-inset-bottom\)[\s\S]*?0\.75rem/);
   assert.match(globalCss, /\.touch-speed-controls\s*\{[\s\S]*?display:\s*contents/);
   assert.doesNotMatch(globalCss, /\.touch-speed-controls \.touch-action\s*\{[\s\S]*?opacity:\s*0/);
   assert.match(globalCss, /max-height:\s*calc\(100dvh - env\(safe-area-inset-top\) - env\(safe-area-inset-bottom\)\)/);

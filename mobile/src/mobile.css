@@ -23,8 +23,8 @@ body.native-mobile .shop-panel {
 
 body.native-mobile .touch-controls {
   bottom: max(
-    3.75rem,
-    calc(env(safe-area-inset-bottom) + 2.5rem)
+    1rem,
+    calc(env(safe-area-inset-bottom) + 0.75rem)
   );
   grid-template:
     "edge . jump" 5.4rem
