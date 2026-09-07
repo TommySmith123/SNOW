@@ -22,8 +22,8 @@ const CATEGORIES: Array<{ id: ShopCategory; label: string }> = [
 function PetPortrait({ id }: { id: string }) {
   const source =
     id === "pet-digger"
-      ? "/pets/digger-golden-hamster.png"
-      : "/pets/car-golden-shaded-cat.png";
+      ? "./pets/digger-golden-hamster.png"
+      : "./pets/car-golden-shaded-cat.png";
   return (
     // The shared component also runs inside Capacitor, where next/image is
     // unavailable; these local static assets intentionally use a plain image.

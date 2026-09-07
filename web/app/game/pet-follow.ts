@@ -132,7 +132,8 @@ export function resolvePetTrailPosition(
 
   const marks = input.marks;
   if (marks.length < 2) {
-    const anchorX = marks.at(-1)?.x ?? input.playerX;
+    const latestMark = marks[marks.length - 1];
+    const anchorX = latestMark ? latestMark.x : input.playerX;
     return makePosition(
       anchorX - input.sideOffset,
       0,

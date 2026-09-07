@@ -42,6 +42,7 @@ import {
   resolvePetTrailPosition,
   type PetTrailPosition,
 } from "./pet-follow";
+import { PWA_INSTALL_ENABLED } from "./platform";
 import {
   CARVE_DEPTH_SCALE,
   resolveBoardHeading,
@@ -113,8 +114,21 @@ function roundedRect(
   h: number,
   radius: number,
 ) {
+  const safeRadius = Math.max(
+    0,
+    Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2),
+  );
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
+  ctx.moveTo(x + safeRadius, y);
+  ctx.lineTo(x + w - safeRadius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + safeRadius);
+  ctx.lineTo(x + w, y + h - safeRadius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - safeRadius, y + h);
+  ctx.lineTo(x + safeRadius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - safeRadius);
+  ctx.lineTo(x, y + safeRadius);
+  ctx.quadraticCurveTo(x, y, x + safeRadius, y);
+  ctx.closePath();
 }
 
 function riderBaseRotation(model: GameModel) {
@@ -2228,7 +2242,7 @@ function update(
   if (!air) {
     const contact = boardContact(model);
     const strength = input.brake ? 1.25 : input.accelerate ? 0.72 : 0.92;
-    const lastMark = model.trackMarks.at(-1);
+    const lastMark = model.trackMarks[model.trackMarks.length - 1];
 
     if (
       !lastMark ||
@@ -2676,6 +2690,7 @@ export function SnowGame() {
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
     if (
+      PWA_INSTALL_ENABLED &&
       !isNativeMobile &&
       "serviceWorker" in navigator &&
       (location.protocol === "https:" || location.hostname === "localhost")
@@ -2893,44 +2908,46 @@ export function SnowGame() {
               <strong>换刃</strong>
               <small>左右切换</small>
             </button>
-            <div className="touch-speed-controls">
-              <button
-                className="touch-action touch-accelerate"
-                type="button"
-                aria-label="加速"
-                disabled={hud.status !== "PLAYING"}
-                onPointerDown={(event) => {
-                  event.preventDefault();
+            <button
+              className="touch-action touch-accelerate"
+              type="button"
+              aria-label="加速"
+              disabled={hud.status !== "PLAYING"}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                if (typeof event.currentTarget.setPointerCapture === "function") {
                   event.currentTarget.setPointerCapture(event.pointerId);
-                  setTouchSpeed("accelerate", true);
-                }}
-                onPointerUp={() => setTouchSpeed("accelerate", false)}
-                onPointerCancel={() => setTouchSpeed("accelerate", false)}
-                onPointerLeave={() => setTouchSpeed("accelerate", false)}
-                onLostPointerCapture={() => setTouchSpeed("accelerate", false)}
-              >
-                <strong>加速</strong>
-                <small>压低重心</small>
-              </button>
-              <button
-                className="touch-action touch-brake"
-                type="button"
-                aria-label="减速"
-                disabled={hud.status !== "PLAYING"}
-                onPointerDown={(event) => {
-                  event.preventDefault();
+                }
+                setTouchSpeed("accelerate", true);
+              }}
+              onPointerUp={() => setTouchSpeed("accelerate", false)}
+              onPointerCancel={() => setTouchSpeed("accelerate", false)}
+              onPointerLeave={() => setTouchSpeed("accelerate", false)}
+              onLostPointerCapture={() => setTouchSpeed("accelerate", false)}
+            >
+              <strong>加速</strong>
+              <small>压低重心</small>
+            </button>
+            <button
+              className="touch-action touch-brake"
+              type="button"
+              aria-label="减速"
+              disabled={hud.status !== "PLAYING"}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                if (typeof event.currentTarget.setPointerCapture === "function") {
                   event.currentTarget.setPointerCapture(event.pointerId);
-                  setTouchSpeed("brake", true);
-                }}
-                onPointerUp={() => setTouchSpeed("brake", false)}
-                onPointerCancel={() => setTouchSpeed("brake", false)}
-                onPointerLeave={() => setTouchSpeed("brake", false)}
-                onLostPointerCapture={() => setTouchSpeed("brake", false)}
-              >
-                <strong>减速</strong>
-                <small>横板刹雪</small>
-              </button>
-            </div>
+                }
+                setTouchSpeed("brake", true);
+              }}
+              onPointerUp={() => setTouchSpeed("brake", false)}
+              onPointerCancel={() => setTouchSpeed("brake", false)}
+              onPointerLeave={() => setTouchSpeed("brake", false)}
+              onLostPointerCapture={() => setTouchSpeed("brake", false)}
+            >
+              <strong>减速</strong>
+              <small>横板刹雪</small>
+            </button>
             <button
               className="touch-action touch-jump"
               type="button"

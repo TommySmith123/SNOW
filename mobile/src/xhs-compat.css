@@ -1,0 +1,119 @@
+/* Chrome 61 baseline for the Xiaohongshu offline WebView. */
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+}
+
+body.xhs-mini-tool {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  min-height: 100vh;
+}
+
+body.xhs-mini-tool .game-shell {
+  width: 100%;
+  height: 100vh;
+  height: var(--app-height, 100vh);
+  min-height: 100vh;
+  min-height: var(--app-height, 100vh);
+  padding: 0;
+  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  padding-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  padding-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+
+body.xhs-mini-tool .game-stage {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: 100%;
+  border-width: 0;
+  border-radius: 0;
+}
+
+body.xhs-mini-tool .hud,
+body.xhs-mini-tool .overlay,
+body.xhs-mini-tool .shop-overlay,
+body.xhs-mini-tool .pet-portrait-image,
+body.xhs-mini-tool .touch-edge::after,
+body.xhs-mini-tool .touch-jump::after,
+body.xhs-mini-tool .touch-brake::after,
+body.xhs-mini-tool .touch-accelerate::after {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+body.xhs-mini-tool .overlay-card {
+  width: 100%;
+  max-width: 25rem;
+  padding: 1.75rem;
+}
+
+body.xhs-mini-tool .hud-distance {
+  font-size: 1.8rem;
+}
+
+body.xhs-mini-tool .overlay-title {
+  font-size: 3.6rem;
+}
+
+body.xhs-mini-tool .countdown {
+  font-size: 8rem;
+}
+
+body.xhs-mini-tool .result-distance {
+  font-size: 4rem;
+}
+
+body.xhs-mini-tool .touch-controls {
+  bottom: 1rem;
+  bottom: calc(0.75rem + var(--safe-area-inset-bottom, 0px));
+  grid-column-gap: 0.5rem;
+  grid-row-gap: 0.7rem;
+}
+
+@supports (bottom: env(safe-area-inset-bottom, 0px)) {
+  body.xhs-mini-tool .touch-controls {
+    bottom: max(
+      1rem,
+      calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 0.75rem)
+    );
+  }
+}
+
+body.xhs-mini-tool .brand-title-cn,
+body.xhs-mini-tool .start-actions,
+body.xhs-mini-tool .control-strip,
+body.xhs-mini-tool .shop-header,
+body.xhs-mini-tool .shop-tabs,
+body.xhs-mini-tool .shop-grid,
+body.xhs-mini-tool .shop-item,
+body.xhs-mini-tool .key-list,
+body.xhs-mini-tool .key-row {
+  grid-gap: 0.55rem;
+}
+
+body.xhs-mini-tool .hud-speed > * + *,
+body.xhs-mini-tool .shield-status > * + *,
+body.xhs-mini-tool .coin-balance > * + *,
+body.xhs-mini-tool .run-reward > * + *,
+body.xhs-mini-tool .shop-wallet > * + * {
+  margin-left: 0.45rem;
+}
+
+.supports-flex-gap body.xhs-mini-tool .hud-speed > * + *,
+.supports-flex-gap body.xhs-mini-tool .shield-status > * + *,
+.supports-flex-gap body.xhs-mini-tool .coin-balance > * + *,
+.supports-flex-gap body.xhs-mini-tool .run-reward > * + *,
+.supports-flex-gap body.xhs-mini-tool .shop-wallet > * + * {
+  margin-left: 0;
+}

@@ -491,10 +491,6 @@ button {
   font-size: 0.52rem;
 }
 
-.touch-speed-controls {
-  display: contents;
-}
-
 .touch-accelerate {
   grid-area: accelerate;
   border-color: rgba(215, 255, 69, 0.72);
@@ -1254,10 +1250,6 @@ button {
   .touch-edge {
     grid-area: edge;
     justify-self: start;
-  }
-
-  .touch-speed-controls {
-    display: contents;
   }
 
   .touch-brake {

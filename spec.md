@@ -1688,3 +1688,31 @@ D:\AI\snow-repo\
 - 四个圆形按钮的尺寸、列间距、行间距、视觉样式和交互逻辑保持第 69 节设计不变，中央区域继续留空。
 - 桌面宽屏布局与键盘操作不受此次位置调整影响。
 - 竖屏手机中，按键组明显低于上一版本，同时不与系统底部手势区域重叠；四个按键仍保持两行对齐。
+
+## 71. 小红书小工具离线发行包
+
+### 71.1 独立构建与目录边界
+
+- 在 `mobile/` 下增加小红书专用入口、兼容样式和 Vite 配置，构建产物固定输出到 `mobile/xhs-dist/`；不得复用或覆盖 Android/iOS 的 `mobile/www/`，也不得改变网页版的 Sites 构建目录。
+- 小红书版本继续复用 `web/app/game/` 的游戏、商城、宠物和存档逻辑，但不加载 Capacitor 原生桥接，不包含 PWA 安装或 Service Worker 注册路径。
+- 最终上传包命名为 `shushu-snowline-xhs-v1.22.zip`，保存到工作区 `outputs/`；zip 根目录必须直接包含唯一入口 `index.html`，不得多套一层目录。
+
+### 71.2 离线资源与容器能力
+
+- `index.html` 仅以相对路径加载包内 `assets/style.css`、`assets/app.js` 和 `pets/` 图片；不复制海报、PWA 图标、manifest、Service Worker、源码映射或构建配置。
+- 最终脚本必须是普通经典脚本，不使用 `type="module"`、动态 `import`、外部脚本、内联脚本、网络请求、Worker、WebAssembly、iframe、下载或新窗口能力。
+- 宠物图片路径改为相对路径，使网页版、Android/iOS 和小红书离线容器均能从当前入口正确解析。
+
+### 71.3 Chrome 61 兼容层
+
+- 小红书构建目标固定为 `es2017` 与 `chrome61`，只把转译后的静态产物放入 zip。
+- 为 `100dvh`、`min()`、`max()`、`clamp()`、`inset`、Grid/Flex `gap`、`aspect-ratio` 和安全区提供 Chrome 61 可用的基础布局；支持新能力的 WebView 可继续通过后置声明使用增强效果。
+- Canvas 圆角路径不得依赖 Chrome 61 不支持的 `CanvasRenderingContext2D.roundRect()`；数组末项读取不得依赖 `Array.prototype.at()`。指针捕获必须先检测方法是否存在。
+- 通过 `resize` 与可用时的 `visualViewport` 维护 `--app-height`，页面隐藏时继续复用现有暂停逻辑；不使用 UA 或机型字符串判断能力。
+
+### 71.4 校验与交付
+
+- 先审计 `mobile/xhs-dist/`，再审计最终 zip；包体不得超过 10 MiB，目标控制在建议的 2 MiB 以内。
+- 静态扫描必须确认：入口在根目录、文件类型受支持、资源引用存在且为相对路径、无模块脚本/内联脚本/外部资源/被禁 API 残留、无大 Base64 和源码映射。
+- 网页 lint、网页构建、共享逻辑测试和 Android 构建继续通过，证明新增发行入口没有破坏既有版本。
+- Chrome 61 CSS/JS 与小红书 PC 模拟器、真机帧率若未实际运行，交付摘要必须明确标记为“未实测”，不得把静态审计等同于真机验收。

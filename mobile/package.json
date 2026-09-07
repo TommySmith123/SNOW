@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
+    "build:xhs": "vite build --config vite.xhs.config.ts",
+    "audit:xhs": "node scripts/audit-xhs.mjs xhs-dist",
     "sync": "pnpm run build && cap sync",
     "android": "pnpm run sync && cap open android",
     "ios": "pnpm run sync && cap open ios"
@@ -26,6 +28,7 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
+    "esbuild": "0.28.1",
     "typescript": "5.9.3",
     "vite": "8.0.13"
   }

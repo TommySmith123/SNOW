@@ -39,10 +39,6 @@ body.native-mobile .touch-edge {
   justify-self: start;
 }
 
-body.native-mobile .touch-speed-controls {
-  display: contents;
-}
-
 body.native-mobile .touch-brake {
   grid-area: brake;
   justify-self: start;

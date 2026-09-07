@@ -303,6 +303,11 @@ test("keeps PWA and native mobile delivery separate", async () => {
     mobileEntry,
     nativeBridge,
     mobileCss,
+    xhsEntry,
+    xhsPlatform,
+    xhsCompatCss,
+    xhsConfig,
+    xhsHtml,
     globalCss,
     game,
     androidManifest,
@@ -315,6 +320,11 @@ test("keeps PWA and native mobile delivery separate", async () => {
     readFile(new URL("../../mobile/src/main.tsx", import.meta.url), "utf8"),
     readFile(new URL("../../mobile/src/nativeBridge.ts", import.meta.url), "utf8"),
     readFile(new URL("../../mobile/src/mobile.css", import.meta.url), "utf8"),
+    readFile(new URL("../../mobile/src/xhs-main.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../../mobile/src/xhs-platform.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../mobile/src/xhs-compat.css", import.meta.url), "utf8"),
+    readFile(new URL("../../mobile/vite.xhs.config.ts", import.meta.url), "utf8"),
+    readFile(new URL("../../mobile/xhs/index.html", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(new URL("../app/game/SnowGame.tsx", import.meta.url), "utf8"),
     readFile(
@@ -346,7 +356,7 @@ test("keeps PWA and native mobile delivery separate", async () => {
   assert.match(nativeBridge, /Haptics/);
   assert.match(nativeBridge, /appStateChange/);
   assert.match(mobileCss, /"edge \. jump" 5\.4rem[\s\S]*"brake \. accelerate" 5\.4rem/);
-  assert.match(mobileCss, /\.touch-speed-controls\s*\{[\s\S]*?display:\s*contents/);
+  assert.doesNotMatch(mobileCss, /touch-speed-controls/);
   assert.match(mobileCss, /\.touch-brake\s*\{[\s\S]*?grid-area:\s*brake/);
   assert.match(mobileCss, /\.touch-accelerate\s*\{[\s\S]*?grid-area:\s*accelerate/);
   assert.match(mobileCss, /5\.4rem minmax\(1\.2rem, 1fr\) 5\.4rem/);
@@ -361,8 +371,7 @@ test("keeps PWA and native mobile delivery separate", async () => {
   assert.match(globalCss, /"edge \. jump" 5\.4rem[\s\S]*"brake \. accelerate" 5\.4rem/);
   assert.match(globalCss, /5\.4rem minmax\(1\.2rem, 1fr\) 5\.4rem/);
   assert.match(globalCss, /bottom:\s*max\([\s\S]*?1rem[\s\S]*?env\(safe-area-inset-bottom\)[\s\S]*?0\.75rem/);
-  assert.match(globalCss, /\.touch-speed-controls\s*\{[\s\S]*?display:\s*contents/);
-  assert.doesNotMatch(globalCss, /\.touch-speed-controls \.touch-action\s*\{[\s\S]*?opacity:\s*0/);
+  assert.doesNotMatch(globalCss, /touch-speed-controls/);
   assert.match(globalCss, /max-height:\s*calc\(100dvh - env\(safe-area-inset-top\) - env\(safe-area-inset-bottom\)\)/);
   assert.match(globalCss, /@media \(max-width:\s*560px\)[\s\S]*?height:\s*calc\(100dvh/);
   assert.match(globalCss, /\.game-canvas\s*\{[\s\S]*?object-fit:\s*cover/);
@@ -370,6 +379,24 @@ test("keeps PWA and native mobile delivery separate", async () => {
   assert.match(game, /aria-label="减速"/);
   assert.match(game, /<strong>加速<\/strong>/);
   assert.match(game, /<strong>减速<\/strong>/);
+  assert.doesNotMatch(game, /touch-speed-controls/);
+  assert.doesNotMatch(game, /\.at\(-1\)|\.roundRect\(/);
+  assert.match(game, /typeof event\.currentTarget\.setPointerCapture === "function"/);
+  assert.match(xhsEntry, /\.\.\/\.\.\/web\/app\/game\/SnowGame/);
+  assert.match(xhsEntry, /supportsFlexGap/);
+  assert.match(xhsEntry, /visualViewport/);
+  assert.doesNotMatch(xhsEntry, /initializeNativeBridge|@capacitor/);
+  assert.match(xhsPlatform, /PWA_INSTALL_ENABLED = false/);
+  assert.match(xhsCompatCss, /Chrome 61 baseline/);
+  assert.match(xhsCompatCss, /grid-row-gap:\s*0\.7rem/);
+  assert.match(xhsCompatCss, /var\(--safe-area-inset-bottom/);
+  assert.match(xhsConfig, /target:\s*\["es2017", "chrome61"\]/);
+  assert.match(xhsConfig, /formats:\s*\["iife"\]/);
+  assert.match(xhsConfig, /publicDir:\s*false/);
+  assert.match(xhsConfig, /process\.env\.NODE_ENV/);
+  assert.match(xhsHtml, /href="\.\/assets\/style\.css"/);
+  assert.match(xhsHtml, /<script src="\.\/assets\/app\.js"><\/script>/);
+  assert.doesNotMatch(xhsHtml, /type="module"|<script>(?!<\/script>)/);
   assert.match(androidManifest, /android:screenOrientation="portrait"/);
   assert.match(iosInfo, /UIInterfaceOrientationPortrait/);
   assert.doesNotMatch(iosInfo, /UIInterfaceOrientationLandscape/);
