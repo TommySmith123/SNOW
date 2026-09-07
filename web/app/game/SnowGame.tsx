@@ -2909,7 +2909,8 @@ export function SnowGame() {
                 onPointerLeave={() => setTouchSpeed("accelerate", false)}
                 onLostPointerCapture={() => setTouchSpeed("accelerate", false)}
               >
-                加速
+                <strong>加速</strong>
+                <small>压低重心</small>
               </button>
               <button
                 className="touch-action touch-brake"
@@ -2926,7 +2927,8 @@ export function SnowGame() {
                 onPointerLeave={() => setTouchSpeed("brake", false)}
                 onLostPointerCapture={() => setTouchSpeed("brake", false)}
               >
-                减速
+                <strong>减速</strong>
+                <small>横板刹雪</small>
               </button>
             </div>
             <button

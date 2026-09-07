@@ -423,7 +423,10 @@ button {
   left: 0.72rem;
   z-index: 3;
   display: none;
-  grid-template-columns: 4.6rem minmax(5.2rem, 1fr) 4.6rem;
+  grid-template:
+    "edge . jump" 4.6rem
+    "brake . accelerate" 4.6rem
+    / 4.6rem minmax(5.2rem, 1fr) 4.6rem;
   align-items: end;
   gap: 0.65rem;
   pointer-events: none;
@@ -454,7 +457,9 @@ button {
 }
 
 .touch-edge,
-.touch-jump {
+.touch-jump,
+.touch-brake,
+.touch-accelerate {
   width: 4.6rem;
   height: 4.6rem;
   padding: 0.4rem;
@@ -462,10 +467,12 @@ button {
 }
 
 .touch-edge {
+  grid-area: edge;
   border-color: rgba(215, 255, 69, 0.76);
 }
 
 .touch-jump {
+  grid-area: jump;
   border-color: rgba(255, 93, 74, 0.78);
 }
 
@@ -485,24 +492,17 @@ button {
 }
 
 .touch-speed-controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.45rem;
-}
-
-.touch-speed-controls .touch-action {
-  min-height: 3.25rem;
-  border-radius: 0.8rem;
-  font-size: 0.72rem;
-  font-weight: 1000;
+  display: contents;
 }
 
 .touch-accelerate {
+  grid-area: accelerate;
   border-color: rgba(215, 255, 69, 0.72);
   color: #eaff9f;
 }
 
 .touch-brake {
+  grid-area: brake;
   border-color: rgba(255, 93, 74, 0.7);
   color: #ffd0c9;
 }
@@ -1244,33 +1244,30 @@ button {
       calc(env(safe-area-inset-bottom) + 2.5rem)
     );
     grid-template:
-      "edge . speed" auto
-      "edge . jump" auto
-      / 5.4rem minmax(1.2rem, 1fr) 6rem;
+      "edge . jump" 5.4rem
+      "brake . accelerate" 5.4rem
+      / 5.4rem minmax(1.2rem, 1fr) 5.4rem;
     column-gap: 0.5rem;
-    row-gap: 0.55rem;
+    row-gap: 0.7rem;
   }
 
   .touch-edge {
     grid-area: edge;
-    align-self: end;
     justify-self: start;
   }
 
   .touch-speed-controls {
-    grid-area: speed;
-    grid-template-columns: 1fr;
-    justify-self: end;
-    width: 6rem;
-    gap: 0.45rem;
+    display: contents;
   }
 
   .touch-brake {
-    order: 1;
+    grid-area: brake;
+    justify-self: start;
   }
 
   .touch-accelerate {
-    order: 2;
+    grid-area: accelerate;
+    justify-self: end;
   }
 
   .touch-jump {
@@ -1279,7 +1276,9 @@ button {
   }
 
   .touch-edge,
-  .touch-jump {
+  .touch-jump,
+  .touch-brake,
+  .touch-accelerate {
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -1304,7 +1303,9 @@ button {
   }
 
   .touch-edge::before,
-  .touch-jump::before {
+  .touch-jump::before,
+  .touch-brake::before,
+  .touch-accelerate::before {
     position: relative;
     z-index: 1;
     display: block;
@@ -1315,7 +1316,9 @@ button {
   }
 
   .touch-edge::after,
-  .touch-jump::after {
+  .touch-jump::after,
+  .touch-brake::after,
+  .touch-accelerate::after {
     position: absolute;
     z-index: -1;
     inset: 0.34rem;
@@ -1351,34 +1354,45 @@ button {
     content: "↑";
   }
 
+  .touch-brake {
+    border-color: rgba(123, 205, 255, 0.68);
+    box-shadow:
+      0 0.55rem 1.45rem rgba(3, 20, 35, 0.25),
+      0 0 1.1rem rgba(79, 180, 255, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  .touch-brake::before {
+    color: #bce9ff;
+    content: "−";
+  }
+
+  .touch-accelerate {
+    border-color: rgba(215, 255, 69, 0.72);
+    box-shadow:
+      0 0.55rem 1.45rem rgba(18, 29, 2, 0.24),
+      0 0 1.1rem rgba(215, 255, 69, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  .touch-accelerate::before {
+    color: #eaff9f;
+    content: "+";
+  }
+
   .touch-edge:active,
-  .touch-jump:active {
+  .touch-jump:active,
+  .touch-brake:active,
+  .touch-accelerate:active {
     transform: scale(0.965);
     filter: brightness(1.16);
   }
 
   .touch-edge:disabled,
-  .touch-jump:disabled {
+  .touch-jump:disabled,
+  .touch-brake:disabled,
+  .touch-accelerate:disabled {
     filter: saturate(0.55);
-  }
-
-  .touch-speed-controls .touch-action {
-    min-height: 5rem;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: transparent;
-    box-shadow: none;
-    font-size: 0;
-    opacity: 0;
-  }
-
-  .touch-speed-controls .touch-action:active,
-  .touch-speed-controls .touch-action:disabled {
-    background: transparent;
-    box-shadow: none;
-    opacity: 0;
-    transform: none;
   }
 
   .touch-action strong {
